@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Digital Library</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17212b;
+        background: #f6f7f9;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        background: #17324d;
+        color: white;
+        padding: 22px clamp(16px, 4vw, 48px);
+      }
+      main {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        padding: 24px clamp(16px, 4vw, 48px);
+      }
+      section {
+        background: white;
+        border: 1px solid #d9e0e7;
+        border-radius: 8px;
+        padding: 18px;
+      }
+      h1, h2 {
+        margin: 0;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      h2 {
+        font-size: 18px;
+        margin-bottom: 12px;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        margin: 10px 0;
+        font-size: 13px;
+        color: #415162;
+      }
+      input {
+        border: 1px solid #bdc8d3;
+        border-radius: 6px;
+        padding: 9px 10px;
+        font: inherit;
+      }
+      button {
+        border: 0;
+        border-radius: 6px;
+        background: #1d6f8f;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        padding: 10px 12px;
+      }
+      pre {
+        background: #101820;
+        border-radius: 8px;
+        color: #dce7ef;
+        min-height: 180px;
+        overflow: auto;
+        padding: 14px;
+        white-space: pre-wrap;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Digital Library</h1>
+    </header>
+    <main>
+      <section>
+        <h2>Autenticação</h2>
+        <label>Nome <input id="name" value="Ada Lovelace" /></label>
+        <label>Email <input id="email" value="ada@example.com" /></label>
+        <label>Senha <input id="password" type="password" value="strong-password" /></label>
+        <div class="actions">
+          <button onclick="createUser()">Criar usuário</button>
+          <button onclick="login()">Gerar token</button>
+        </div>
+      </section>
+      <section>
+        <h2>Livro</h2>
+        <label>Título <input id="title" value="Clean Code" /></label>
+        <label>Autor <input id="author" value="Robert C. Martin" /></label>
+        <label>ISBN <input id="isbn" value="9780132350884" /></label>
+        <div class="actions">
+          <button onclick="createBook()">Criar livro</button>
+          <button onclick="listBooks()">Listar livros</button>
+        </div>
+      </section>
+      <section>
+        <h2>Empréstimos e extras</h2>
+        <label>User ID <input id="userId" /></label>
+        <label>Book ID <input id="bookId" /></label>
+        <label>Loan ID <input id="loanId" /></label>
+        <div class="actions">
+          <button onclick="createLoan()">Emprestar</button>
+          <button onclick="returnLoan()">Devolver</button>
+          <button onclick="renewLoan()">Renovar</button>
+          <button onclick="reserveBook()">Reservar</button>
+          <button onclick="dueSoon()">Notificações</button>
+        </div>
+      </section>
+      <section>
+        <h2>Resposta</h2>
+        <pre id="output">Use os botões para chamar a API.</pre>
+      </section>
+    </main>
+    <script>
+      let token = "";
+      const out = document.querySelector("#output");
+      const value = (id) => document.querySelector(`#${id}`).value;
+      const show = (data) => {
+        out.textContent = JSON.stringify(data, null, 2);
+        if (data.id && data.email) document.querySelector("#userId").value = data.id;
+        if (data.id && data.isbn) document.querySelector("#bookId").value = data.id;
+        if (data.id && data.due_at) document.querySelector("#loanId").value = data.id;
+      };
+      const request = async (path, options = {}) => {
+        const headers = {"Content-Type": "application/json", ...(options.headers || {})};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const response = await fetch(path, {...options, headers});
+        const type = response.headers.get("content-type") || "";
+        const data = type.includes("application/json") ? await response.json() : await response.text();
+        show(data);
+      };
+      async function createUser() {
+        await request("/users", {
+          method: "POST",
+          body: JSON.stringify({name: value("name"), email: value("email"), password: value("password"), active: true})
+        });
+      }
+      async function login() {
+        const response = await fetch("/auth/token", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({email: value("email"), password: value("password")})
+        });
+        const data = await response.json();
+        token = data.access_token || "";
+        show(data);
+      }
+      async function createBook() {
+        await request("/books", {
+          method: "POST",
+          body: JSON.stringify({title: value("title"), author: value("author"), isbn: value("isbn"), published_year: 2008, total_copies: 1})
+        });
+      }
+      async function listBooks() { await request("/books"); }
+      async function createLoan() {
+        await request("/loans", {
+          method: "POST",
+          body: JSON.stringify({user_id: value("userId"), book_id: value("bookId")})
+        });
+      }
+      async function returnLoan() {
+        await request(`/loans/${value("loanId")}/return`, {
+          method: "POST",
+          body: JSON.stringify({returned_at: new Date().toISOString().slice(0, 10)})
+        });
+      }
+      async function renewLoan() { await request(`/loans/${value("loanId")}/renew`, {method: "POST"}); }
+      async function reserveBook() {
+        await request("/reservations", {
+          method: "POST",
+          body: JSON.stringify({user_id: value("userId"), book_id: value("bookId")})
+        });
+      }
+      async function dueSoon() { await request("/notifications/due-soon?days=14"); }
+    </script>
+  </body>
+</html>
